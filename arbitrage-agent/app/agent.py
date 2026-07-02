@@ -15,6 +15,9 @@
 
 import os
 import sys
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from google.adk.agents import LlmAgent
 from google.adk.workflow import Workflow
