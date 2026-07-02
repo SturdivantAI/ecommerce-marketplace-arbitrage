@@ -18,7 +18,8 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from app.agent import eligibility_gate, root_agent
+from app.agent import calculate_profitability, eligibility_gate, root_agent
+from app.tools.compute_margin import compute_margin
 
 
 def test_agent_stream() -> None:
@@ -107,3 +108,83 @@ def test_eligibility_gate_eligible() -> None:
     ctx = MockContext(events=[event])
     res = eligibility_gate("some_summary", ctx)
     assert res.actions.route == "eligible"
+
+
+def test_compute_margin_logic() -> None:
+    # 1. Standard calculation
+    res = compute_margin(
+        buy_cost=10.0,
+        sale_price=20.0,
+        referral_fee_pct=0.15,
+        fba_fee=3.0,
+        inbound_shipping=1.0,
+    )
+    # referral_fee = 20 * 0.15 = 3
+    # net_profit = 20 - (10 + 3 + 3 + 1) = 3
+    # roi_pct = 3 / 10 * 100 = 30
+    # break_even_price = 10 + 3 + 3 + 1 = 17
+    assert res["net_profit"] == 3.0
+    assert res["roi_pct"] == 30.0
+    assert res["break_even_price"] == 17.0
+
+    # 2. Guard against division by zero
+    res_zero = compute_margin(
+        buy_cost=0.0,
+        sale_price=20.0,
+        referral_fee_pct=0.15,
+        fba_fee=3.0,
+        inbound_shipping=1.0,
+    )
+    assert res_zero["roi_pct"] == 0.0
+    assert res_zero["net_profit"] == 13.0
+
+
+def test_calculate_profitability_node() -> None:
+    event_product = Event(
+        author="get_product",
+        content=types.Content(
+            role="tool",
+            parts=[
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        name="get_product",
+                        response={"current_price": 20.0},
+                    )
+                )
+            ],
+        ),
+    )
+    event_fees = Event(
+        author="get_fees",
+        content=types.Content(
+            role="tool",
+            parts=[
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        name="get_fees",
+                        response={
+                            "referral_fee_percent": 0.15,
+                            "fba_fulfillment_fee": 3.0,
+                        },
+                    )
+                )
+            ],
+        ),
+    )
+
+    class FullMockContext:
+        def __init__(self) -> None:
+            class MockSession:
+                def __init__(self) -> None:
+                    self.events = [event_product, event_fees]
+
+            self.session = MockSession()
+            self.state = {"buy_cost": 10.0, "inbound_shipping": 1.0}
+
+    ctx = FullMockContext()
+    res = calculate_profitability("test_summary", ctx)
+
+    assert res.output == "test_summary"
+    assert res.actions.state_delta["net_profit"] == 3.0
+    assert res.actions.state_delta["roi_pct"] == 30.0
+    assert res.actions.state_delta["break_even_price"] == 17.0
