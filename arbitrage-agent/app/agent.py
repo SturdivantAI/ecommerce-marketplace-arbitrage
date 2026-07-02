@@ -2,13 +2,15 @@ import math
 import os
 import re
 import sys
-from typing import Literal
+from collections.abc import AsyncGenerator
+from typing import Any, Literal
 
 from dotenv import load_dotenv
 from google.adk.agents import LlmAgent
 from google.adk.apps import App
 from google.adk.events.event import Event
 from google.adk.events.event_actions import EventActions
+from google.adk.events.request_input import RequestInput
 from google.adk.tools.mcp_tool import McpToolset
 from google.adk.tools.mcp_tool.mcp_session_manager import StdioConnectionParams
 from google.adk.workflow import Edge, FunctionNode, Workflow
@@ -17,6 +19,21 @@ from mcp import StdioServerParameters
 from pydantic import BaseModel, Field, ValidationError
 
 from app.tools.compute_margin import compute_margin
+
+# Decision Threshold Constants
+MIN_ROI_PCT = 30.0
+MAX_BUY_COST = 200.0
+
+
+class EscalationDecision(BaseModel):
+    """Pydantic model for structured human escalation response."""
+
+    approved: bool = Field(
+        ..., description="True if the purchase is approved, False if rejected"
+    )
+    feedback: str = Field(
+        default="", description="Optional review notes or feedback from the human"
+    )
 
 
 class RiskAssessment(BaseModel):
@@ -365,8 +382,81 @@ Provide a clear, concise rationale for your classification.""",
 )
 
 
-def eligible_item_handler(node_input, ctx) -> Event:
-    """Terminal node for eligible items that returns the combined product info, margins, and risk assessment."""
+async def decision_router(
+    node_input: Any, ctx
+) -> AsyncGenerator[Event | RequestInput, None]:
+    """Decision router node that evaluates sourcing constraints and risk level.
+
+    Routes immediately to BUY or PASS, or pauses execution using HITL escalation.
+    """
+    roi_pct = float(ctx.state.get("roi_pct", 0.0))
+    net_profit = float(ctx.state.get("net_profit", 0.0))
+    buy_cost = float(ctx.state.get("buy_cost", 0.0))
+
+    risk_assessment = ctx.state.get("risk_assessment")
+    risk_level = "unknown"
+    if risk_assessment:
+        if hasattr(risk_assessment, "risk_level"):
+            risk_level = risk_assessment.risk_level
+        elif isinstance(risk_assessment, dict):
+            risk_level = risk_assessment.get("risk_level", "unknown")
+
+    # 1. Automatic PASS condition:
+    # ROI under MIN_ROI_PCT OR net profit is non-positive.
+    if roi_pct < MIN_ROI_PCT or net_profit <= 0:
+        yield Event(output=node_input, actions=EventActions(route="pass"))
+        return
+
+    # 2. Automatic BUY condition:
+    # ROI >= MIN_ROI_PCT AND risk level is low AND buy cost < MAX_BUY_COST.
+    if roi_pct >= MIN_ROI_PCT and risk_level == "low" and buy_cost < MAX_BUY_COST:
+        yield Event(output=node_input, actions=EventActions(route="buy"))
+        return
+
+    # 3. ESCALATE condition:
+    # Borderline ROI/risk, or high sourcing cost (>= MAX_BUY_COST)
+    interrupt_id = "escalation_approval"
+    response = ctx.resume_inputs.get(interrupt_id)
+
+    if response is not None:
+        # We resumed from human input. Decode the response.
+        approved = False
+        feedback = ""
+        if isinstance(response, dict):
+            approved = bool(response.get("approved", False))
+            feedback = str(response.get("feedback", ""))
+        elif hasattr(response, "approved"):
+            approved = bool(response.approved)
+            feedback = getattr(response, "feedback", "")
+
+        # Save decision metadata in state for downstream presentation
+        ctx.state["escalation_approved"] = approved
+        ctx.state["escalation_feedback"] = feedback
+
+        if approved:
+            yield Event(output=node_input, actions=EventActions(route="buy"))
+        else:
+            yield Event(output=node_input, actions=EventActions(route="pass"))
+    else:
+        # Request operator review via ADK RequestInput interrupt
+        prompt_message = (
+            f"Escalation Review Required:\n"
+            f"- ASIN: {ctx.state.get('asin')}\n"
+            f"- ROI: {roi_pct:.2f}%\n"
+            f"- Net Profit: ${net_profit:.2f}\n"
+            f"- Buy Cost: ${buy_cost:.2f} (Max threshold: ${MAX_BUY_COST:.2f})\n"
+            f"- Risk Level: {risk_level.upper()}\n\n"
+            f"Please approve or reject the purchase."
+        )
+        yield RequestInput(
+            interrupt_id=interrupt_id,
+            message=prompt_message,
+            response_schema=EscalationDecision,
+        )
+
+
+def buy_item_handler(node_input, ctx) -> Event:
+    """Terminal node for items approved for purchase (either automatically or by human)."""
     net_profit = ctx.state.get("net_profit", 0.0)
     roi_pct = ctx.state.get("roi_pct", 0.0)
     break_even_price = ctx.state.get("break_even_price", 0.0)
@@ -389,6 +479,14 @@ def eligible_item_handler(node_input, ctx) -> Event:
         "🟢" if risk_level == "low" else ("🟡" if risk_level == "medium" else "🔴")
     )
 
+    escalation_text = ""
+    if "escalation_approved" in ctx.state:
+        feedback = ctx.state.get("escalation_feedback", "")
+        feedback_str = f" (Feedback: {feedback})" if feedback else ""
+        escalation_text = (
+            f"\n\n👉 **Escalated Decision: Approved by Human**{feedback_str}"
+        )
+
     margin_summary = (
         f"\n\n---\n"
         f"### 📈 **Programmatic Profitability Metrics**\n"
@@ -406,7 +504,51 @@ def eligible_item_handler(node_input, ctx) -> Event:
         f"* **Rationale:** {rationale}"
     )
 
-    final_output = f"{data_summary}{margin_summary}{risk_summary}"
+    decision_summary = (
+        f"\n\n---\n"
+        f"### 🎯 **Final Sourcing Decision**\n"
+        f"✅ **BUY RECOMMENDATION APPROVED**"
+        f"{escalation_text}"
+    )
+
+    final_output = f"{data_summary}{margin_summary}{risk_summary}{decision_summary}"
+
+    return Event(
+        content=types.Content(
+            role="model", parts=[types.Part.from_text(text=final_output)]
+        ),
+        output=final_output,
+    )
+
+
+def pass_item_handler(node_input, ctx) -> Event:
+    """Terminal node for items rejected or passed."""
+    net_profit = ctx.state.get("net_profit", 0.0)
+    roi_pct = ctx.state.get("roi_pct", 0.0)
+    data_summary = ctx.state.get("data_summary", str(node_input))
+
+    reason = "Underperforming margin / profit thresholds."
+    if roi_pct < MIN_ROI_PCT:
+        reason = f"Programmatic ROI ({roi_pct:.2f}%) is below the minimum threshold ({MIN_ROI_PCT:.0f}%)."
+    elif net_profit <= 0:
+        reason = f"Net profit (${net_profit:.2f}) is non-positive."
+
+    escalation_text = ""
+    if "escalation_approved" in ctx.state:
+        feedback = ctx.state.get("escalation_feedback", "")
+        feedback_str = f" (Feedback: {feedback})" if feedback else ""
+        reason = f"Rejected during human escalation review{feedback_str}."
+        escalation_text = "\n\n👉 **Escalated Decision: Rejected by Human**"
+
+    decision_summary = (
+        f"\n\n---\n"
+        f"### 🎯 **Final Sourcing Decision**\n"
+        f"❌ **PASS - DO NOT BUY**\n"
+        f"* **Reason:** {reason}"
+        f"{escalation_text}"
+    )
+
+    final_output = f"{data_summary}{decision_summary}"
 
     return Event(
         content=types.Content(
@@ -421,8 +563,14 @@ invalid_input_handler_node = FunctionNode(func=invalid_input_handler)
 eligibility_gate_node = FunctionNode(func=eligibility_gate)
 calculate_profitability_node = FunctionNode(func=calculate_profitability)
 format_risk_prompt_node = FunctionNode(func=format_risk_prompt)
+decision_router_node = FunctionNode(
+    func=decision_router,
+    name="decision_router",
+    rerun_on_resume=True,
+)
 gated_item_handler_node = FunctionNode(func=gated_item_handler)
-eligible_item_handler_node = FunctionNode(func=eligible_item_handler)
+buy_item_handler_node = FunctionNode(func=buy_item_handler)
+pass_item_handler_node = FunctionNode(func=pass_item_handler)
 
 root_agent = Workflow(
     name="arbitrage_workflow",
@@ -447,7 +595,17 @@ root_agent = Workflow(
         ),
         (calculate_profitability_node, format_risk_prompt_node),
         (format_risk_prompt_node, risk_scorer),
-        (risk_scorer, eligible_item_handler_node),
+        (risk_scorer, decision_router_node),
+        Edge(
+            from_node=decision_router_node,
+            to_node=buy_item_handler_node,
+            route="buy",
+        ),
+        Edge(
+            from_node=decision_router_node,
+            to_node=pass_item_handler_node,
+            route="pass",
+        ),
     ],
 )
 
