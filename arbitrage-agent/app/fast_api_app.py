@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import contextlib
+import logging
 import os
 from collections.abc import AsyncIterator
 
@@ -29,8 +30,6 @@ from app.app_utils.a2a import attach_a2a_routes
 from app.app_utils.telemetry import setup_telemetry
 from app.app_utils.typing import Feedback
 
-import logging
-
 load_dotenv()
 setup_telemetry()
 try:
@@ -38,10 +37,14 @@ try:
     logging_client = google_cloud_logging.Client()
     logger = logging_client.logger(__name__)
 except Exception:
-    logging.warning("GCP Application Default Credentials not found. Falling back to local standard logger.")
+    logging.warning(
+        "GCP Application Default Credentials not found. Falling back to local standard logger."
+    )
+
     class MockLogger:
         def log_struct(self, data, severity="INFO"):
             logging.info(f"[{severity}] {data}")
+
     logger = MockLogger()
     project_id = "mock-project"
 

@@ -72,7 +72,6 @@ def setup_telemetry() -> str | None:
     except Exception as e:
         logging.warning(f"Could not setup GCP OpenTelemetry telemetry: {e}")
 
-
     # Set up GenAI SDK instrumentation
     _setup_instrumentation_lib_if_installed()
 
