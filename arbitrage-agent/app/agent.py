@@ -40,9 +40,11 @@ mcp_toolset = McpToolset(
 
 
 class ProductRequest(BaseModel):
-    """Pydantic model for a product request, requiring a non-empty ASIN string."""
+    """Pydantic model for a product request, requiring a strict 10-char alphanumeric ASIN."""
 
-    asin: str = Field(..., min_length=1, description="Non-empty ASIN string")
+    asin: str = Field(
+        ..., pattern=r"^[A-Z0-9]{10}$", description="10-char alphanumeric ASIN"
+    )
 
 
 def validate_input(node_input) -> Event:
@@ -62,7 +64,7 @@ def validate_input(node_input) -> Event:
 
     # Try to extract a standard 10-character alphanumeric ASIN
     match = re.search(r"\b[A-Za-z0-9]{10}\b", text_cleaned)
-    asin_candidate = match.group(0) if match else ""
+    asin_candidate = match.group(0).upper() if match else ""
 
     try:
         # Validate using Pydantic model
