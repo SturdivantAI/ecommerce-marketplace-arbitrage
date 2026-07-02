@@ -13,11 +13,12 @@
 # limitations under the License.
 
 from google.adk.agents.run_config import RunConfig, StreamingMode
+from google.adk.events.event import Event
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from app.agent import root_agent
+from app.agent import eligibility_gate, root_agent
 
 
 def test_agent_stream() -> None:
@@ -55,3 +56,54 @@ def test_agent_stream() -> None:
             has_text_content = True
             break
     assert has_text_content, "Expected at least one message with text content"
+
+
+class MockContext:
+    def __init__(self, events: list) -> None:
+        class MockSession:
+            def __init__(self, events: list) -> None:
+                self.events = events
+
+        self.session = MockSession(events)
+
+
+def test_eligibility_gate_gated() -> None:
+    # Event representing check_gating tool response with restricted=True
+    event = Event(
+        author="check_gating",
+        content=types.Content(
+            role="tool",
+            parts=[
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        name="check_gating",
+                        response={"restricted": True, "reason": "Brand restriction"},
+                    )
+                )
+            ],
+        ),
+    )
+    ctx = MockContext(events=[event])
+    res = eligibility_gate("some_summary", ctx)
+    assert res.actions.route == "gated"
+
+
+def test_eligibility_gate_eligible() -> None:
+    # Event representing check_gating tool response with restricted=False
+    event = Event(
+        author="check_gating",
+        content=types.Content(
+            role="tool",
+            parts=[
+                types.Part(
+                    function_response=types.FunctionResponse(
+                        name="check_gating",
+                        response={"restricted": False, "reason": "No restriction"},
+                    )
+                )
+            ],
+        ),
+    )
+    ctx = MockContext(events=[event])
+    res = eligibility_gate("some_summary", ctx)
+    assert res.actions.route == "eligible"

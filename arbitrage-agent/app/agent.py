@@ -99,12 +99,77 @@ data_fetcher = LlmAgent(
     model="gemini-flash-latest",
     instruction="""You are a marketplace data fetcher.
 For the provided product ASIN, you must retrieve all relevant product details, price history, BSR history, fees, and check gating restrictions using your tools.
-Summarize all retrieved data cleanly for the user. Do not make up any data.""",
+Summarize all retrieved data cleanly for the user. Do not make up any data.
+Rule: You must never recommend buying a gated/restricted item.""",
     tools=[mcp_toolset],
 )
 
+
+def eligibility_gate(node_input, ctx) -> Event:
+    """Checks if the gating tool reported the product as restricted.
+
+    If restricted, routes to the gated item handler.
+    Otherwise, routes to the eligible item handler.
+    """
+    restricted = False
+
+    # Inspect the session event history for any gating check responses
+    if ctx.session and ctx.session.events:
+        for event in ctx.session.events:
+            if event.content and event.content.parts:
+                for part in event.content.parts:
+                    # Check for function response
+                    fr = getattr(part, "function_response", None)
+                    if fr is not None:
+                        name = getattr(fr, "name", None) or (
+                            fr.get("name") if isinstance(fr, dict) else None
+                        )
+                        if name == "check_gating":
+                            resp = getattr(fr, "response", None) or (
+                                fr.get("response") if isinstance(fr, dict) else None
+                            )
+                            if (
+                                isinstance(resp, dict)
+                                and resp.get("restricted") is True
+                            ):
+                                restricted = True
+                                break
+
+    if restricted:
+        return Event(output=node_input, actions=EventActions(route="gated"))
+    else:
+        return Event(output=node_input, actions=EventActions(route="eligible"))
+
+
+def gated_item_handler(node_input) -> Event:
+    """Terminal node that explains the item is restricted and must not be bought."""
+    error_msg = (
+        "Notice: This item is gated/restricted on the marketplace. "
+        "Under our safety policies, you must not purchase or list restricted items."
+    )
+    return Event(
+        content=types.Content(
+            role="model", parts=[types.Part.from_text(text=error_msg)]
+        ),
+        output=error_msg,
+    )
+
+
+def eligible_item_handler(node_input) -> Event:
+    """Terminal node for eligible items that returns the data summary."""
+    return Event(
+        content=types.Content(
+            role="model", parts=[types.Part.from_text(text=str(node_input))]
+        ),
+        output=node_input,
+    )
+
+
 validate_input_node = FunctionNode(func=validate_input)
 invalid_input_handler_node = FunctionNode(func=invalid_input_handler)
+eligibility_gate_node = FunctionNode(func=eligibility_gate)
+gated_item_handler_node = FunctionNode(func=gated_item_handler)
+eligible_item_handler_node = FunctionNode(func=eligible_item_handler)
 
 root_agent = Workflow(
     name="arbitrage_workflow",
@@ -115,6 +180,17 @@ root_agent = Workflow(
             from_node=validate_input_node,
             to_node=invalid_input_handler_node,
             route="invalid",
+        ),
+        (data_fetcher, eligibility_gate_node),
+        Edge(
+            from_node=eligibility_gate_node,
+            to_node=gated_item_handler_node,
+            route="gated",
+        ),
+        Edge(
+            from_node=eligibility_gate_node,
+            to_node=eligible_item_handler_node,
+            route="eligible",
         ),
     ],
 )
