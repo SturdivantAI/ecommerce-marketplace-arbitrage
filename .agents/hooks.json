@@ -1,0 +1,11 @@
+{
+  "PreToolUse": [
+    {
+      "tool": "run_command",
+      "match": "run_command",
+      "command": "python3 .agents/scripts/validate_tool_call.py",
+      "timeout": 10,
+      "timeout_seconds": 10
+    }
+  ]
+}

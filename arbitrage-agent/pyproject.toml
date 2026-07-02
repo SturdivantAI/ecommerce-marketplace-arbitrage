@@ -24,6 +24,9 @@ dev = [
     "pytest>=9.0.2,<10.0.0",
     "pytest-asyncio>=1.0.0,<2.0.0",
     "nest-asyncio>=1.6.0,<2.0.0",
+    "pre-commit",
+    "pre-commit-hooks",
+    "semgrep",
 ]
 
 [project.optional-dependencies]
@@ -94,5 +97,3 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.hatch.build.targets.wheel]
 packages = ["app","frontend"]
-
-
