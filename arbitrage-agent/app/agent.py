@@ -1,6 +1,8 @@
+import math
 import os
 import re
 import sys
+from typing import Literal
 
 from dotenv import load_dotenv
 from google.adk.agents import LlmAgent
@@ -15,6 +17,19 @@ from mcp import StdioServerParameters
 from pydantic import BaseModel, Field, ValidationError
 
 from app.tools.compute_margin import compute_margin
+
+
+class RiskAssessment(BaseModel):
+    """Pydantic model for structured risk assessment output."""
+
+    risk_level: Literal["low", "medium", "high"] = Field(
+        ..., description="The overall risk rating of the product"
+    )
+    rationale: str = Field(
+        ...,
+        description="Extremely concise rationale explaining the demand stability or price risk",
+    )
+
 
 load_dotenv()
 
@@ -253,6 +268,44 @@ def extract_fetched_metrics(events: list) -> tuple[float, float, float]:
     return sale_price, referral_fee_pct, fba_fee
 
 
+def calculate_volatility(prices: list[float]) -> float:
+    """Computes price volatility as the coefficient of variation (%)."""
+    if not prices:
+        return 0.0
+    mean = sum(prices) / len(prices)
+    if mean <= 0:
+        return 0.0
+    variance = sum((p - mean) ** 2 for p in prices) / len(prices)
+    std_dev = math.sqrt(variance)
+    return round((std_dev / mean) * 100, 2)
+
+
+def extract_history_metrics(events: list) -> tuple[list[float], list[int]]:
+    """Extracts price history and BSR history from tool response events."""
+    price_history = []
+    bsr_history = []
+
+    for event in events:
+        if event.content and event.content.parts:
+            for part in event.content.parts:
+                fr = getattr(part, "function_response", None)
+                if fr is not None:
+                    name = getattr(fr, "name", None) or (
+                        fr.get("name") if isinstance(fr, dict) else None
+                    )
+                    resp = getattr(fr, "response", None) or (
+                        fr.get("response") if isinstance(fr, dict) else None
+                    )
+                    result = get_tool_result_dict(resp)
+                    if name == "get_price_history":
+                        if isinstance(result, list):
+                            price_history = [float(p) for p in result]
+                    elif name == "get_bsr_history":
+                        if isinstance(result, list):
+                            bsr_history = [int(b) for b in result]
+    return price_history, bsr_history
+
+
 def calculate_profitability(node_input, ctx) -> Event:
     """Calculates profitability metrics using compute_margin and saves to state."""
     buy_cost = float(ctx.state.get("buy_cost", 10.0))
@@ -268,6 +321,9 @@ def calculate_profitability(node_input, ctx) -> Event:
         inbound_shipping=inbound_shipping,
     )
 
+    price_history, bsr_history = extract_history_metrics(ctx.session.events)
+    price_volatility = calculate_volatility(price_history)
+
     return Event(
         output=node_input,
         actions=EventActions(
@@ -275,18 +331,63 @@ def calculate_profitability(node_input, ctx) -> Event:
                 "net_profit": metrics["net_profit"],
                 "roi_pct": metrics["roi_pct"],
                 "break_even_price": metrics["break_even_price"],
+                "bsr_history": bsr_history,
+                "price_volatility": price_volatility,
+                "data_summary": node_input,
             }
         ),
     )
 
 
+def format_risk_prompt(node_input, ctx) -> Event:
+    """Formats the prompt for the risk scorer LlmAgent node using state."""
+    bsr_history = ctx.state.get("bsr_history", [])
+    price_volatility = ctx.state.get("price_volatility", 0.0)
+
+    prompt = (
+        f"Based on the following historical data for the product:\n"
+        f"- 90-day Sales Rank (BSR) history: {bsr_history}\n"
+        f"- Price Volatility (Coefficient of Variation): {price_volatility:.2f}%\n\n"
+        f"Please analyze the demand stability and resale risk, and classify the overall risk."
+    )
+    return Event(output=prompt)
+
+
+risk_scorer = LlmAgent(
+    name="risk_scorer",
+    model="gemini-flash-latest",
+    instruction="""You are a marketplace risk assessment analyst.
+Analyze the provided Sales Rank (BSR) history and price volatility to determine the product's demand stability and resale risk.
+Assign a risk level: 'low' if rank is low/stable and volatility is low, 'medium' if there are moderate fluctuations or minor trends, and 'high' if the rank is high/unstable or price is highly volatile.
+Provide a clear, concise rationale for your classification.""",
+    output_schema=RiskAssessment,
+    output_key="risk_assessment",
+)
+
+
 def eligible_item_handler(node_input, ctx) -> Event:
-    """Terminal node for eligible items that returns the data summary and margins."""
+    """Terminal node for eligible items that returns the combined product info, margins, and risk assessment."""
     net_profit = ctx.state.get("net_profit", 0.0)
     roi_pct = ctx.state.get("roi_pct", 0.0)
     break_even_price = ctx.state.get("break_even_price", 0.0)
     buy_cost = ctx.state.get("buy_cost", 0.0)
     inbound_shipping = ctx.state.get("inbound_shipping", 0.0)
+    data_summary = ctx.state.get("data_summary", str(node_input))
+
+    risk_assessment = ctx.state.get("risk_assessment")
+    risk_level = "unknown"
+    rationale = "No assessment available."
+    if risk_assessment:
+        if hasattr(risk_assessment, "risk_level"):
+            risk_level = risk_assessment.risk_level
+            rationale = risk_assessment.rationale
+        elif isinstance(risk_assessment, dict):
+            risk_level = risk_assessment.get("risk_level", "unknown")
+            rationale = risk_assessment.get("rationale", "No rationale provided.")
+
+    risk_icon = (
+        "🟢" if risk_level == "low" else ("🟡" if risk_level == "medium" else "🔴")
+    )
 
     margin_summary = (
         f"\n\n---\n"
@@ -298,7 +399,14 @@ def eligible_item_handler(node_input, ctx) -> Event:
         f"* **Break Even Price:** ${break_even_price:.2f}"
     )
 
-    final_output = f"{node_input}{margin_summary}"
+    risk_summary = (
+        f"\n\n---\n"
+        f"### ⚠️ **Risk Assessment**\n"
+        f"* **Risk Level:** {risk_icon} **{risk_level.upper()}**\n"
+        f"* **Rationale:** {rationale}"
+    )
+
+    final_output = f"{data_summary}{margin_summary}{risk_summary}"
 
     return Event(
         content=types.Content(
@@ -312,6 +420,7 @@ validate_input_node = FunctionNode(func=validate_input)
 invalid_input_handler_node = FunctionNode(func=invalid_input_handler)
 eligibility_gate_node = FunctionNode(func=eligibility_gate)
 calculate_profitability_node = FunctionNode(func=calculate_profitability)
+format_risk_prompt_node = FunctionNode(func=format_risk_prompt)
 gated_item_handler_node = FunctionNode(func=gated_item_handler)
 eligible_item_handler_node = FunctionNode(func=eligible_item_handler)
 
@@ -336,7 +445,9 @@ root_agent = Workflow(
             to_node=calculate_profitability_node,
             route="eligible",
         ),
-        (calculate_profitability_node, eligible_item_handler_node),
+        (calculate_profitability_node, format_risk_prompt_node),
+        (format_risk_prompt_node, risk_scorer),
+        (risk_scorer, eligible_item_handler_node),
     ],
 )
 

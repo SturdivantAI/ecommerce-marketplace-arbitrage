@@ -18,7 +18,13 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-from app.agent import calculate_profitability, eligibility_gate, root_agent
+from app.agent import (
+    calculate_profitability,
+    calculate_volatility,
+    eligibility_gate,
+    format_risk_prompt,
+    root_agent,
+)
 from app.tools.compute_margin import compute_margin
 
 
@@ -188,3 +194,32 @@ def test_calculate_profitability_node() -> None:
     assert res.actions.state_delta["net_profit"] == 3.0
     assert res.actions.state_delta["roi_pct"] == 30.0
     assert res.actions.state_delta["break_even_price"] == 17.0
+
+
+def test_calculate_volatility() -> None:
+    # Stable prices -> standard deviation is 0.0 -> CV = 0.0
+    assert calculate_volatility([10.0, 10.0, 10.0]) == 0.0
+
+    # Volatile prices (10.0 and 20.0) -> mean = 15.0
+    # variance = ( (10-15)**2 + (20-15)**2 ) / 2 = (25 + 25) / 2 = 25
+    # std_dev = 5.0
+    # CV = 5.0 / 15.0 * 100 = 33.33%
+    assert calculate_volatility([10.0, 20.0]) == 33.33
+
+    # Empty list
+    assert calculate_volatility([]) == 0.0
+
+
+def test_format_risk_prompt_node() -> None:
+    class MockStateContext:
+        def __init__(self) -> None:
+            self.state = {
+                "bsr_history": [1000, 2000, 1500],
+                "price_volatility": 12.34,
+            }
+
+    ctx = MockStateContext()
+    res = format_risk_prompt("test_summary", ctx)
+    assert res.output is not None
+    assert "[1000, 2000, 1500]" in str(res.output)
+    assert "12.34%" in str(res.output)
