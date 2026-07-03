@@ -27,6 +27,7 @@ from google.cloud import logging as google_cloud_logging
 
 from app.app_utils import services
 from app.app_utils.a2a import attach_a2a_routes
+from app.app_utils.reasoning_engine_adapter import attach_reasoning_engine_routes
 from app.app_utils.telemetry import setup_telemetry
 from app.app_utils.typing import Feedback
 
@@ -89,6 +90,8 @@ app: FastAPI = get_fast_api_app(
 )
 app.title = "arbitrage-agent"
 app.description = "API for interacting with the Agent arbitrage-agent"
+
+attach_reasoning_engine_routes(app)
 
 
 @app.post("/feedback")
