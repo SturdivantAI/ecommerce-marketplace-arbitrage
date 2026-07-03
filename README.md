@@ -124,7 +124,8 @@ We validated the agent against a 10-scenario evaluation suite covering gated ite
     ```bash
     uv run python arbitrage-agent/tests/eval/run_eval_locally.py
     ```
-*   **Results**:
+*   **Result**: Matched expected decisions on 10/10 scenarios (100% accuracy).
+*   **Results Log**:
     ```
     ====================================================================================================
                           MARKETPLACE ARBITRAGE AGENT LOCAL EVALUATION
