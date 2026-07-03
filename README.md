@@ -9,7 +9,7 @@ Built with the Google Agent Development Kit (ADK) 2.0, powered by Gemini models,
 ## 1. Problem
 
 ### The Challenge
-Resellers earn margin by buying products in one place and selling them for more on a marketplace. The hard part is not the buying. It is the decision. For every candidate product, the reseller must judge whether it will sell, and whether it will sell at a profit, before spending money. That judgment combines price, marketplace fees, demand, competition, and selling restrictions. Most resellers make this call by hand, one product at a time, under time pressure on a sourcing trip or against a supplier list.
+Resellers earn margin by buying products cheaply and reselling them for more on a marketplace. They source deals wherever products are underpriced. Clearance shelves, store closings, liquidation lots, wholesale suppliers, and yard sales. The hard part is not the buying. It is the decision. For every candidate product, the reseller must judge whether it will sell, and whether it will sell at a profit, before spending money. That judgment combines price, marketplace fees, demand, competition, and selling restrictions. Most resellers make this call by hand, one product at a time, under time pressure on a sourcing trip or against a supplier list.
 
 This problem is not unique to Amazon sellers. It applies to retail and online arbitrage flippers, wholesale sourcing buyers, eBay and Walmart resellers, liquidation and thrift resellers, and small e-commerce procurement teams. Any buyer who makes repeated buy or no-buy decisions under margin and demand uncertainty faces the same core problem.
 

@@ -8,7 +8,7 @@ An autonomous agent that decides whether a reseller should buy a product to rese
 
 ## 1. Problem
 
-Resellers earn margin by buying products in one place and selling them for more on a marketplace. The hard part is the decision: for every candidate product, judging whether it will sell, and sell at a profit, before spending money. That call combines price, fees, demand, competition, and selling restrictions, and most resellers make it by hand, one product at a time, under time pressure.
+Resellers earn margin by buying products cheaply and reselling them for more on a marketplace. They source deals wherever products are underpriced. Clearance shelves, store closings, liquidation lots, wholesale suppliers, and yard sales. The hard part is the decision: for every candidate product, judging whether it will sell, and sell at a profit, before spending money. That call combines price, fees, demand, competition, and selling restrictions, and most resellers make it by hand, one product at a time, under time pressure.
 
 The same problem applies to retail and online arbitrage flippers, wholesale buyers, eBay and Walmart resellers, liquidation resellers, and small e-commerce procurement teams. Any buyer making repeated buy or no-buy decisions under margin and demand uncertainty faces it.
 

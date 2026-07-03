@@ -6,7 +6,7 @@
 
 ## The problem
 
-Resellers earn margin by buying products in one place and reselling them on a marketplace. The work that decides success is not the buying. It is the per-product judgment of whether an item will sell, and sell profitably, before any money is spent. That judgment blends price, marketplace fees, demand, competition, and selling restrictions. Most resellers make it manually, one product at a time, under time pressure.
+Resellers earn margin by buying products cheaply and reselling them on a marketplace. They source deals wherever products are underpriced. Clearance shelves, store closings, liquidation lots, wholesale suppliers, and yard sales. The work that decides success is not the buying. It is the per-product judgment of whether an item will sell, and sell profitably, before any money is spent. That judgment blends price, marketplace fees, demand, competition, and selling restrictions. Most resellers make it manually, one product at a time, under time pressure.
 
 The same decision burdens retail and online arbitrage flippers, wholesale buyers, eBay and Walmart resellers, and small procurement teams. The pain is consistent. Manual evaluation is slow, so most candidate products never get reviewed. Profit math is error-prone, so apparent winners turn into losses. Gated items get bought and cannot be sold. Fee changes quietly erase margin. Demand is uncertain. Wrong buys tie up capital in dead stock. And human judgment is inconsistent and leaves no audit trail. The net effect is low decision throughput and low decision quality at the same time.
 
