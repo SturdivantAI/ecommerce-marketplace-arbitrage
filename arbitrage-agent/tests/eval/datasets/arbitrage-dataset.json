@@ -1,0 +1,84 @@
+{
+  "eval_cases": [
+    {
+      "eval_case_id": "gated_electronics_19",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000019, buy cost 70.00, shipping 2.50"}]
+      },
+      "expected_outcome": "PASS"
+    },
+    {
+      "eval_case_id": "gated_home_kitchen_20",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000020, buy cost 35.00, shipping 2.50"}]
+      },
+      "expected_outcome": "PASS"
+    },
+    {
+      "eval_case_id": "gated_toys_games_95",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000095, buy cost 13.00, shipping 2.50"}]
+      },
+      "expected_outcome": "PASS"
+    },
+    {
+      "eval_case_id": "thin_margin_toys_21",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000021, buy cost 15.00, shipping 2.50"}]
+      },
+      "expected_outcome": "PASS"
+    },
+    {
+      "eval_case_id": "unprofitable_books_18",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000018, buy cost 12.00, shipping 2.50"}]
+      },
+      "expected_outcome": "PASS"
+    },
+    {
+      "eval_case_id": "strong_winner_electronics_24",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000024, buy cost 50.00, shipping 2.50"}]
+      },
+      "expected_outcome": "BUY"
+    },
+    {
+      "eval_case_id": "strong_winner_electronics_28",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000028, buy cost 30.00, shipping 2.50"}]
+      },
+      "expected_outcome": "BUY"
+    },
+    {
+      "eval_case_id": "strong_winner_home_kitchen_34",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000034, buy cost 15.00, shipping 2.00"}]
+      },
+      "expected_outcome": "BUY"
+    },
+    {
+      "eval_case_id": "high_capital_electronics_03_205",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000003, buy cost 205.00, shipping 2.50"}]
+      },
+      "expected_outcome": "ESCALATE"
+    },
+    {
+      "eval_case_id": "high_capital_electronics_03_220",
+      "prompt": {
+        "role": "user",
+        "parts": [{"text": "Fetch info for ASIN B000000003, buy cost 220.00, shipping 2.50"}]
+      },
+      "expected_outcome": "ESCALATE"
+    }
+  ]
+}

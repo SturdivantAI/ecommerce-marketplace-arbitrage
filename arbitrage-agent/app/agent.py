@@ -159,7 +159,7 @@ def invalid_input_handler(node_input) -> Event:
 # Define an LlmAgent node that executes the data-fetch step using the MCP tools
 data_fetcher = LlmAgent(
     name="data_fetcher",
-    model="gemini-flash-latest",
+    model="gemini-2.5-flash",
     instruction="""You are a marketplace data fetcher.
 For the provided product ASIN, you must retrieve all relevant product details, price history, BSR history, fees, and check gating restrictions using your tools.
 Summarize all retrieved data cleanly for the user. Do not make up any data.
@@ -191,7 +191,7 @@ def get_tool_result_dict(resp) -> dict:
 
                 try:
                     parsed = json.loads(text_str)
-                    if isinstance(parsed, dict):
+                    if isinstance(parsed, (dict, list)):
                         return parsed
                 except Exception:
                     pass
@@ -372,7 +372,7 @@ def format_risk_prompt(node_input, ctx) -> Event:
 
 risk_scorer = LlmAgent(
     name="risk_scorer",
-    model="gemini-flash-latest",
+    model="gemini-2.5-flash",
     instruction="""You are a marketplace risk assessment analyst.
 Analyze the provided Sales Rank (BSR) history and price volatility to determine the product's demand stability and resale risk.
 Assign a risk level: 'low' if rank is low/stable and volatility is low, 'medium' if there are moderate fluctuations or minor trends, and 'high' if the rank is high/unstable or price is highly volatile.
