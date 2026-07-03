@@ -159,3 +159,13 @@ The agent is designed with a defense-in-depth security model:
 *   **Pre-Commit Secrets Scanning**: Enforces a `semgrep` hook that detects and blocks hardcoded API keys.
 *   **Tool Execution Guardian**: Intercepts `run_command` via `.agents/hooks.json` to block destructive instructions (e.g. `rm -rf /` or `mkfs`).
 *   **System Risk Modeling (`threat_model.md`)**: Evaluates the workflow using a STRIDE threat assessment, proving mitigations against spoofing, data tampering, and privilege escalation.
+
+---
+
+## 10. Future Work
+
+Planned improvements to transition the agent from prototype to a wider production scale:
+*   **Real Provider Adapter**: Swap in Keepa API or Amazon Selling Partner API (SP-API) credentials behind the existing Marketplace MCP Server interface.
+*   **Predictive Sales-Rank Models**: Train a custom Vertex AI model using historical pricing, sales ranks, and buybox metrics to forecast BSR stability trends rather than relying solely on Gemini LLM heuristics.
+*   **Additional Marketplace Adapters**: Create dedicated adapters for eBay, Walmart, and Shopify under the same unified MCP schema to allow cross-marketplace sourcing.
+*   **Escalation Review Dashboard**: Deploy a full-stack Cloud Run web portal where manager-level operators can view, filter, and batch approve/reject the agent's escalated sourcing decisions.
