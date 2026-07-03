@@ -1,14 +1,21 @@
+# Copy into the repo root as: .pre-commit-config.yaml
+# Activate once with: pre-commit install
+# Blocks commits that fail static analysis, including hardcoded secrets.
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
-    hooks:
-      - id: end-of-file-fixer
-      - id: trailing-whitespace
   - repo: local
     hooks:
-      - id: semgrep
-        name: semgrep
-        entry: python scripts/semgrep_wrapper.py --config auto
+      - id: end-of-file-fixer
+        name: End of File Fixer
+        entry: end-of-file-fixer
         language: system
-        types: [python]
-        pass_filenames: false
+        types: [file]
+      - id: trailing-whitespace
+        name: Trailing Whitespace
+        entry: trailing-whitespace-fixer
+        language: system
+        types: [file]
+      - id: semgrep-security-scan
+        name: Local Semgrep Scan
+        entry: semgrep --config auto
+        language: system
+        files: \.(py|js|ts|go)$

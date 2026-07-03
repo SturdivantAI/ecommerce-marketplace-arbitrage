@@ -45,9 +45,9 @@ def test_compute_margin_known_inputs() -> None:
         fba_fee=3.0,
         inbound_shipping=1.0,
     )
-    assert res["net_profit"] == 3.0
-    assert res["roi_pct"] == 30.0
-    assert res["break_even_price"] == 17.0
+    assert res.net_profit == 3.0
+    assert res.roi_pct == 30.0
+    assert res.break_even_price == 16.47
 
 
 def test_gated_asin_routes_to_gated() -> None:

@@ -134,20 +134,21 @@ def test_compute_margin_logic() -> None:
     # net_profit = 20 - (10 + 3 + 3 + 1) = 3
     # roi_pct = 3 / 10 * 100 = 30
     # break_even_price = 10 + 3 + 3 + 1 = 17
-    assert res["net_profit"] == 3.0
-    assert res["roi_pct"] == 30.0
-    assert res["break_even_price"] == 17.0
+    assert res.net_profit == 3.0
+    assert res.roi_pct == 30.0
+    assert res.break_even_price == 16.47
 
-    # 2. Guard against division by zero
-    res_zero = compute_margin(
-        buy_cost=0.0,
-        sale_price=20.0,
-        referral_fee_pct=0.15,
-        fba_fee=3.0,
-        inbound_shipping=1.0,
-    )
-    assert res_zero["roi_pct"] == 0.0
-    assert res_zero["net_profit"] == 13.0
+    # 2. Guard against non-positive buy_cost
+    import pytest
+
+    with pytest.raises(ValueError):
+        compute_margin(
+            buy_cost=0.0,
+            sale_price=20.0,
+            referral_fee_pct=0.15,
+            fba_fee=3.0,
+            inbound_shipping=1.0,
+        )
 
 
 def test_calculate_profitability_node() -> None:
@@ -198,7 +199,7 @@ def test_calculate_profitability_node() -> None:
     assert res.output == "test_summary"
     assert res.actions.state_delta["net_profit"] == 3.0
     assert res.actions.state_delta["roi_pct"] == 30.0
-    assert res.actions.state_delta["break_even_price"] == 17.0
+    assert res.actions.state_delta["break_even_price"] == 16.47
 
 
 def test_calculate_volatility() -> None:

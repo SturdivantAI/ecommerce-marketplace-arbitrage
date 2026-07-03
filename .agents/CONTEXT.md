@@ -1,27 +1,17 @@
-# Secure Coding Standards & Development Guidelines
+# Local Project Context and Secure Coding Standards
 
-This document outlines the secure coding standards and workflow guidelines for this repository.
+Copy into the repo at: `.agents/CONTEXT.md`
 
-## 1. Tool Input Validation
-* Every tool must validate inputs using strict Pydantic schemas.
-* Fail early on invalid formats, empty arguments, or out-of-range bounds.
+These are the secure-by-default "paved roads" for this project. Antigravity must follow them when generating or refactoring code.
 
-## 2. Secrets Management
-* API keys, tokens, and provider credentials must always be retrieved from environment variables (e.g. via `os.environ` or `dotenv`).
-* Never hardcode secrets in source files, config files, or debug logs.
-* Ensure all files containing secrets (e.g., `.env`) are listed in `.gitignore`.
+## Core standards
 
-## 3. Execution Control
-* No raw shell execution is permitted unless explicitly approved by `hooks.json` policies.
-* Standardize on programmatically executed Python functions or connection channels (like stdio pipes for MCP servers).
+1. **Tool input validation**: Every agent tool and MCP tool must validate incoming parameters against a strict Pydantic schema, never by parsing raw dictionaries or strings.
+2. **Secrets**: API keys and data-provider keys must be read from environment variables. Never hardcode a key, token, or password in any file.
+3. **No raw shell execution**: Do not use `run_command` or raw shell tools unless explicitly approved by `.agents/hooks.json`.
+4. **Pre-commit remediation loop**: If a git commit fails because of a pre-commit hook (for example a Semgrep finding), treat the violation as a refactoring task. Apply targeted fixes, run the tests to confirm no regressions, then attempt the commit again.
+5. **Decision safety**: Never produce a recommendation to buy a gated or restricted item, and never recommend buying when computed net profit is at or below zero.
 
-## 4. Pre-Commit Remediation Loop
-* If a commit fails a pre-commit hook (such as ruff check, formatting, or ty type check):
-  1. Treat the failure as a refactor task.
-  2. Implement code fixes addressing the specific errors.
-  3. Re-run all automated tests (e.g. `pytest`).
-  4. Re-try the commit command.
+## TDD planning gate
 
-## 5. Sourcing & Decision Safety
-* **Gated Items**: Never recommend buying a gated or restricted item.
-* **Profitability**: Never recommend buying an unprofitable item (net profit must be positive and ROI must satisfy minimum thresholds).
+During the plan phase, decompose each task into modular stages. Every implementation plan must include a dedicated **Security Boundaries and Assertions** section that lists the specific edge cases and abuse paths the feature must defend against (for example: malformed ASIN input, negative prices, attempts to bypass the gating check, or unbounded model/MCP calls).

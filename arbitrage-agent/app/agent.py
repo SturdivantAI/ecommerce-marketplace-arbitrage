@@ -345,9 +345,9 @@ def calculate_profitability(node_input, ctx) -> Event:
         output=node_input,
         actions=EventActions(
             state_delta={
-                "net_profit": metrics["net_profit"],
-                "roi_pct": metrics["roi_pct"],
-                "break_even_price": metrics["break_even_price"],
+                "net_profit": metrics.net_profit,
+                "roi_pct": metrics.roi_pct,
+                "break_even_price": metrics.break_even_price,
                 "bsr_history": bsr_history,
                 "price_volatility": price_volatility,
                 "data_summary": node_input,

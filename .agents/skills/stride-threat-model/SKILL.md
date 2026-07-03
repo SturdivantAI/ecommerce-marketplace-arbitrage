@@ -1,20 +1,30 @@
 ---
 name: stride-threat-model
-description: Trigger this skill when asked to run a STRIDE threat-modeling assessment, check security risk, evaluate agent threats, or analyze security of the agent.
+description: Performs a systematic STRIDE threat-modeling assessment of the arbitrage agent's code and architecture. Use when starting a new implementation phase, reviewing components, or when asked to assess security or produce a threat model.
 ---
-# STRIDE Threat Modeling Skill
+
+# STRIDE Threat Modeling
+
+Copy into the repo at: `.agents/skills/stride-threat-model/SKILL.md`
 
 ## Goal
-Perform a comprehensive STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) threat-modeling assessment of the arbitrage agent's code and architecture, and write a structured `threat_model.md` file to the project root.
+
+Analyze the workspace (agent nodes, MCP tools, data flows, configuration) and produce a structured `threat_model.md` in the project root.
 
 ## Instructions
-1. Identify and map the system's entry points (e.g., prompt validation node, MCP server connection parameters, downstream tool APIs).
-2. Evaluate the agent's code and workflow configuration against each of the 6 STRIDE pillars:
-   - **Spoofing**: Attackers pretending to be a valid user or MCP server.
-   - **Tampering**: Modifying state variables (`roi_pct`, `risk_assessment`) or tool results in transit.
-   - **Repudiation**: Users or agents denying actions they took (audit trail limits).
-   - **Information Disclosure**: Accidental leaks of `.env` files, API keys, or raw market data.
-   - **Denial of Service**: Crashing the workflow using extreme numbers/inputs or causing endless loop conditions.
-   - **Elevation of Privilege**: Running arbitrary code via model tool parameters or shell executions.
-3. For each threat found, document the Severity (Low, Medium, High), Potential Impact, and Specific Mitigation.
-4. Write the final formatted report directly to `threat_model.md` in the project root.
+
+1. Map system boundaries: entry points (MCP tools, agent nodes, user input) and data stores (workflow state, synthetic data).
+2. Evaluate the system against the six STRIDE pillars:
+   - **Spoofing**: Are caller and tool identities verified before sensitive actions?
+   - **Tampering**: Can inputs, parameters, or state be manipulated?
+   - **Repudiation**: Are decisions and their rationale logged?
+   - **Information Disclosure**: Any risk of leaking keys, PII, or raw stack traces?
+   - **Denial of Service**: Are there limits on expensive MCP or model calls?
+   - **Elevation of Privilege**: Can an unauthorized path reach a privileged action?
+3. For each finding, record: pillar, description, severity (Low / Medium / High), and a concrete mitigation.
+4. Write the full assessment to `threat_model.md` at the project root.
+
+## Constraints
+
+- Base findings on the actual code in this workspace, not generic templates.
+- Do not include any real secrets or keys in the output.
