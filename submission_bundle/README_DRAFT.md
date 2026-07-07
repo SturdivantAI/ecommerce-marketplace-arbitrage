@@ -89,4 +89,4 @@ Real provider adapter (Keepa), a Vertex AI model for sales-rank stability predic
 ---
 
 *Built for the Kaggle × Google AI Agents Intensive Vibe Coding Capstone, 2026.*
-*Repo: [FILL — GitHub URL] · Demo video: [FILL — YouTube URL]*
+*Repo: [FILL — GitHub URL] · Demo video: https://youtu.be/0yjnugojFk8*

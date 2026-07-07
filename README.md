@@ -1,5 +1,7 @@
 # Autonomous Marketplace Arbitrage Decision Agent
 
+Demo video: https://youtu.be/0yjnugojFk8
+
 An autonomous decision agent that evaluates whether a reseller should purchase a product for profitable resale. Given a product identifier (ASIN), the agent automatically returns one of three sourcing outcomes: **BUY**, **PASS**, or **ESCALATE** (pause for human approval). 
 
 Built with the Google Agent Development Kit (ADK) 2.0, powered by Gemini models, and managed with the Agents CLI under Google Antigravity.

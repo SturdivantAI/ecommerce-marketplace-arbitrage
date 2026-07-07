@@ -2,7 +2,7 @@
 
 **Track:** Agents for Business
 **Repo:** [FILL — GitHub URL]
-**Demo video:** [FILL — YouTube URL]
+**Demo video:** https://youtu.be/0yjnugojFk8
 
 ## The problem
 
